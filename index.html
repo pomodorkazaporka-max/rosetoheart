@@ -7,10 +7,9 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #07060b;
+      --bg: #050307;
       --fg: #f6eef4;
       --muted: rgba(246, 238, 244, 0.72);
-      --accent: #ff5d8f;
     }
 
     * {
@@ -23,7 +22,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 42%, #190c18 0%, var(--bg) 72%);
+      background: radial-gradient(circle at 50% 45%, #1d0815 0%, #09040b 55%, var(--bg) 100%);
       color: var(--fg);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       -webkit-tap-highlight-color: transparent;
@@ -38,71 +37,34 @@
       display: block;
     }
 
-    /* Верхняя безопасная зона под заголовки и фразы (RU / EN / DE) */
-    .hud-top {
-      position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(94vw, 680px);
-      z-index: 20;
-      pointer-events: none;
-      text-align: center;
-      padding: 10px 14px;
-      border-radius: 14px;
-      background: rgba(7, 6, 11, 0.72);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 130, 170, 0.18);
-      opacity: 0;
-      transition: opacity 0.7s ease, transform 0.7s ease;
-    }
-
-    .hud-top.visible {
-      opacity: 1;
-    }
-
-    .phrase-line {
-      font-size: clamp(12px, 3.2vw, 17px);
-      line-height: 1.45;
-      letter-spacing: 0.03em;
-      color: #ffe6f0;
-      text-shadow: 0 0 14px rgba(255, 80, 135, 0.45);
-    }
-
-    .phrase-line + .phrase-line {
-      margin-top: 2px;
-      font-size: clamp(11px, 2.7vw, 14px);
-      color: rgba(255, 214, 230, 0.85);
-    }
-
-    /* Нижняя панель управления */
     .hud-bottom {
       position: fixed;
-      bottom: max(14px, env(safe-area-inset-bottom));
+      bottom: max(16px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
       display: flex;
       gap: 10px;
       align-items: center;
-      padding: 6px 10px;
+      padding: 7px 12px;
       border-radius: 999px;
-      background: rgba(10, 8, 15, 0.78);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(12, 7, 14, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 110, 160, 0.22);
     }
 
     button {
       appearance: none;
       border: 0;
-      background: rgba(255, 93, 143, 0.22);
+      background: rgba(255, 82, 138, 0.24);
       color: var(--fg);
       font: inherit;
       font-size: 12px;
-      padding: 7px 13px;
+      padding: 7px 14px;
       border-radius: 999px;
       cursor: pointer;
       transition: background 0.2s ease, transform 0.12s ease;
+      white-space: nowrap;
     }
 
     button:active {
@@ -110,7 +72,7 @@
     }
 
     button:hover {
-      background: rgba(255, 93, 143, 0.36);
+      background: rgba(255, 82, 138, 0.42);
     }
 
     .phase-tag {
@@ -118,19 +80,16 @@
       color: var(--muted);
       padding-right: 4px;
       white-space: nowrap;
+      min-width: 118px;
+      text-align: center;
     }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
 
-  <header id="hudTop" class="hud-top" aria-live="polite">
-    <div class="phrase-line">Софья, я тебя люблю</div>
-    <div class="phrase-line">Sofia, I love you · Sofia, ich liebe dich</div>
-  </header>
-
   <nav class="hud-bottom">
-    <span id="phaseTag" class="phase-tag">Боковой вид</span>
+    <span id="phaseTag" class="phase-tag">Вид сбоку</span>
     <button id="replayBtn" type="button">Повтор</button>
     <button id="toggleBgBtn" type="button">Фон: вкл</button>
   </nav>
@@ -142,22 +101,22 @@
         tg.ready();
         tg.expand();
         try {
-          tg.setHeaderColor("#07060b");
-          tg.setBackgroundColor("#07060b");
+          tg.setHeaderColor("#050307");
+          tg.setBackgroundColor("#050307");
         } catch (_) {}
       }
 
       const canvas = document.getElementById("stage");
       const ctx = canvas.getContext("2d");
-      const hudTop = document.getElementById("hudTop");
       const phaseTag = document.getElementById("phaseTag");
       const replayBtn = document.getElementById("replayBtn");
       const toggleBgBtn = document.getElementById("toggleBgBtn");
 
-      // Мелкие бегущие символы для плотной текстуры лепестков
-      const GLYPHS = ".:-=+*#%@&$?/~^!01アイウエオ✦✧✶❋";
+      // Плотность ASCII-символов: от тёмных точек к ярким плотным знакам
+      const DENSE_GLYPHS = "@#%*+=:;,.";
+      const EDGE_GLYPHS = "@#%&*";
 
-      // Фразы на других языках для дальнего фона (без RU/EN/DE, чтобы не дублировать HUD)
+      // Фразы на других языках для дальнего фона (строго вне зоны надписей и розы)
       const BG_PHRASES = [
         "Sofía, te amo",
         "Sofia, je t'aime",
@@ -172,13 +131,10 @@
       ];
 
       // Тайминги (в секундах)
-      const T_BLOOM_END = 4.0;     // поворот + раскрытие + 4 с вращения
-      const T_FALL_END = 6.6;      // лепестки опадают в форму сердца
-      const T_ASCEND_END = 9.4;    // символы взлетают и собирают фразу
-      const T_LOOP_END = 14.5;     // удержание финальной композиции
-
-      const PARTICLE_COUNT = 1650;
-      const BG_COUNT = 42;
+      const T_BLOOM_END = 4.2;     // поворот в изометрию + полное раскручивание и вращение
+      const T_FALL_END = 6.8;      // лепестки опадают вниз и часть собирается в сердце
+      const T_FORM_END = 10.2;     // символы из опавших лепестков взлетают и собирают надпись
+      const T_LOOP_END = 17.5;     // пауза на финальной картине перед повтором
 
       let width = 0;
       let height = 0;
@@ -187,11 +143,17 @@
       let startTime = performance.now();
       let lastGlyphTick = 0;
 
-      // Прямоугольник запретной зоны HUD (чтобы фоновые фразы никогда не перекрывали надпись)
-      let hudRect = { left: 0, right: 0, top: 0, bottom: 0 };
-
-      const particles = [];
+      const roseParticles = [];
+      const textTargets = [];
+      const heartTargets = [];
       const bgPhrases = [];
+
+      // Защитные зоны для фоновых надписей
+      let textBox = { left: 0, right: 0, top: 0, bottom: 0 };
+
+      function clamp01(x) {
+        return Math.max(0, Math.min(1, x));
+      }
 
       function easeInOutCubic(x) {
         return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -201,79 +163,175 @@
         return 1 - Math.pow(1 - x, 3);
       }
 
-      function clamp01(x) {
-        return Math.max(0, Math.min(1, x));
+      function easeInQuad(x) {
+        return x * x;
       }
 
-      // Параметрическая форма сердца (в нормализованных координатах ~ [-1.15..1.15])
-      function heartPoint(t, layerScale) {
-        const hx = 16 * Math.pow(Math.sin(t), 3);
-        const hy = -(
-          13 * Math.cos(t) -
-          5 * Math.cos(2 * t) -
-          2 * Math.cos(3 * t) -
-          Math.cos(4 * t)
-        );
-        return {
-          x: (hx / 16) * layerScale,
-          y: (hy / 16) * layerScale + 0.08
+      // Генерация точек из реального шрифта (чтобы именно символы розы собирались в буквы!)
+      function buildTextTargets() {
+        textTargets.length = 0;
+        const off = document.createElement("canvas");
+        off.width = width;
+        off.height = height;
+        const octx = off.getContext("2d");
+
+        const topY = Math.max(height * 0.14, 72);
+        const mainSize = Math.max(20, Math.min(44, Math.floor(width * 0.068)));
+        const subSize = Math.max(12, Math.min(20, Math.floor(width * 0.032)));
+
+        octx.fillStyle = "#ffffff";
+        octx.textAlign = "center";
+        octx.textBaseline = "middle";
+
+        octx.font = `700 ${mainSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        octx.fillText("Софья, я тебя люблю", width * 0.5, topY);
+
+        octx.font = `600 ${subSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        octx.fillText("Sofia, I love you · Sofia, ich liebe dich", width * 0.5, topY + mainSize * 1.12);
+
+        textBox = {
+          left: width * 0.04,
+          right: width * 0.96,
+          top: topY - mainSize * 0.9,
+          bottom: topY + mainSize * 1.8
         };
+
+        const img = octx.getImageData(0, 0, width, height).data;
+        const step = width < 480 ? 3 : 4;
+
+        for (let y = Math.floor(textBox.top); y < Math.ceil(textBox.bottom); y += step) {
+          if (y < 0 || y >= height) continue;
+          for (let x = 0; x < width; x += step) {
+            const alpha = img[(y * width + x) * 4 + 3];
+            if (alpha > 130) {
+              const isMain = y < topY + mainSize * 0.55;
+              textTargets.push({ x, y, isMain });
+            }
+          }
+        }
       }
 
-      function initParticles() {
-        particles.length = 0;
-        for (let i = 0; i < PARTICLE_COUNT; i++) {
-          // Распределение по слоям лепестков розы (r: 0..1, theta: угол вокруг центра)
-          const layer = i % 6;
-          const rNorm = Math.pow(Math.random(), 0.62);
-          const theta = (i / PARTICLE_COUNT) * Math.PI * 2 * 9 + (Math.random() - 0.5) * 0.35;
-          const petalWave = Math.cos(theta * 5 + layer * 0.7);
-          const tHeart = Math.random() * Math.PI * 2;
-          const heartFill = Math.sqrt(Math.random());
-          const hp = heartPoint(tHeart, 0.86 * heartFill);
+      // Генерация точек для светящегося сердца внизу под розой
+      function buildHeartTargets(count) {
+        heartTargets.length = 0;
+        const heartCenterY = height * 0.77;
+        const heartScale = Math.min(width, height) * 0.011;
 
-          // Точки для фразы "Софья, я тебя люблю" (располагаются чуть ниже HUD, над сердцем)
-          const textSlot = i % 3;
-          const phraseText =
-            textSlot === 0
-              ? "Софья, я тебя люблю"
-              : textSlot === 1
-              ? "Sofia, I love you"
-              : "Sofia, ich liebe dich";
+        for (let i = 0; i < count; i++) {
+          const t = Math.random() * Math.PI * 2;
+          // Смещаем больше точек к краю сердца, чтобы контур был чётким
+          const r = 0.25 + 0.75 * Math.pow(Math.random(), 0.35);
+          const hx = 16 * Math.pow(Math.sin(t), 3) * r;
+          const hy = -(
+            13 * Math.cos(t) -
+            5 * Math.cos(2 * t) -
+            2 * Math.cos(3 * t) -
+            Math.cos(4 * t)
+          ) * r;
 
-          particles.push({
-            i,
-            layer,
-            rNorm,
-            theta,
-            petalWave,
-            glyphIdx: Math.floor(Math.random() * GLYPHS.length),
-            glyphSpeed: 0.6 + Math.random() * 1.8,
-            fallDelay: Math.random() * 0.45,
-            ascendDelay: Math.random() * 0.35,
-            hx: hp.x,
-            hy: hp.y,
-            phraseText,
-            driftX: (Math.random() - 0.5) * 0.9,
-            driftY: -0.6 - Math.random() * 0.9,
-            hueShift: (Math.random() - 0.5) * 18
+          heartTargets.push({
+            x: width * 0.5 + hx * heartScale * 3.8,
+            y: heartCenterY + hy * heartScale * 3.8,
+            isEdge: r > 0.84
           });
         }
+      }
+
+      // Генерация розы с чёткими слоями и выраженными лепестками (каждый лепесток — отдельный 3D-лист)
+      function buildRose() {
+        roseParticles.length = 0;
+
+        // 7 концентрических ярусов лепестков (от тугого бутона внутри до широких внешних)
+        const rings = [
+          { count: 4, radius: 0.14, width: 0.62, height: 0.36, tiltBase: 0.22, tiltOpen: 0.38, yOff: 0.12 },
+          { count: 5, radius: 0.26, width: 0.58, height: 0.44, tiltBase: 0.32, tiltOpen: 0.58, yOff: 0.09 },
+          { count: 6, radius: 0.40, width: 0.56, height: 0.52, tiltBase: 0.44, tiltOpen: 0.78, yOff: 0.05 },
+          { count: 7, radius: 0.55, width: 0.54, height: 0.60, tiltBase: 0.56, tiltOpen: 0.98, yOff: 0.00 },
+          { count: 8, radius: 0.72, width: 0.52, height: 0.66, tiltBase: 0.68, tiltOpen: 1.15, yOff: -0.06 },
+          { count: 9, radius: 0.88, width: 0.48, height: 0.72, tiltBase: 0.80, tiltOpen: 1.32, yOff: -0.12 }
+        ];
+
+        const uSteps = 7; // по ширине лепестка
+        const vSteps = 6; // от основания к краю лепестка
+
+        let idx = 0;
+        rings.forEach((ring, ringIdx) => {
+          for (let p = 0; p < ring.count; p++) {
+            const petalAngle = (p / ring.count) * Math.PI * 2 + ringIdx * 0.62;
+            const dropGroup = Math.random();
+            // 0..0.46 -> улетят вверх в надпись, 0.46..0.78 -> упадут в сердце, 0.78..1.0 -> останутся в розе/лепестках
+            const role =
+              dropGroup < 0.46 ? "text" :
+              dropGroup < 0.78 ? "heart" : "fall";
+
+            for (let iu = 0; iu < uSteps; iu++) {
+              const u = (iu / (uSteps - 1)) * 2 - 1; // -1..1
+              for (let iv = 0; iv < vSteps; iv++) {
+                const v = iv / (vSteps - 1); // 0..1 (0 = основание, 1 = верхняя кромка)
+
+                // Сужение лепестка к основанию и лёгкая выемка в центре края
+                const shapeW = Math.sin(Math.pow(v, 0.72) * Math.PI * 0.86) * (0.35 + 0.65 * v);
+                const localU = u * shapeW * ring.width;
+                const isEdge = v > 0.82 || Math.abs(u) > 0.84;
+
+                roseParticles.push({
+                  id: idx++,
+                  ringIdx,
+                  ring,
+                  petalAngle,
+                  u: localU,
+                  v,
+                  isEdge,
+                  glyphIdx: Math.floor(Math.random() * DENSE_GLYPHS.length),
+                  role,
+                  delay: Math.random() * 0.55,
+                  swaySeed: Math.random() * Math.PI * 2,
+                  fallX: (Math.random() - 0.5) * 0.9,
+                  fallY: 0.7 + Math.random() * 0.45,
+                  textTargetIdx: 0,
+                  heartTargetIdx: 0
+                });
+              }
+            }
+          }
+        });
+
+        // Привязываем частицы к точкам надписи и сердца
+        buildTextTargets();
+        buildHeartTargets(roseParticles.length);
+
+        const textParticles = roseParticles.filter((p) => p.role === "text");
+        textParticles.forEach((p, i) => {
+          if (textTargets.length > 0) {
+            p.textTargetIdx = Math.floor((i / textParticles.length) * textTargets.length);
+          }
+        });
+
+        const heartParticles = roseParticles.filter((p) => p.role === "heart");
+        heartParticles.forEach((p, i) => {
+          p.heartTargetIdx = i % heartTargets.length;
+        });
       }
 
       function initBgPhrases() {
         bgPhrases.length = 0;
-        for (let i = 0; i < BG_COUNT; i++) {
+        const slots = [
+          { x: 0.16, y: 0.28 }, { x: 0.84, y: 0.29 },
+          { x: 0.13, y: 0.46 }, { x: 0.87, y: 0.47 },
+          { x: 0.15, y: 0.64 }, { x: 0.85, y: 0.65 },
+          { x: 0.19, y: 0.80 }, { x: 0.81, y: 0.80 },
+          { x: 0.50, y: 0.24 }, { x: 0.50, y: 0.91 }
+        ];
+        slots.forEach((s, i) => {
           bgPhrases.push({
             text: BG_PHRASES[i % BG_PHRASES.length],
-            x: Math.random(),
-            y: 0.16 + Math.random() * 0.74,
-            vx: (Math.random() - 0.5) * 0.012,
-            vy: -0.008 - Math.random() * 0.014,
-            size: 10 + Math.random() * 4,
-            alpha: 0.12 + Math.random() * 0.14
+            x: s.x,
+            y: s.y,
+            phase: i * 0.9,
+            size: Math.max(10, Math.min(13, Math.round(width * 0.028))),
+            alpha: 0.22 + (i % 3) * 0.06
           });
-        }
+        });
       }
 
       function resize() {
@@ -283,200 +341,204 @@
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        const r = hudTop.getBoundingClientRect();
-        hudRect = {
-          left: r.left - 12,
-          right: r.right + 12,
-          top: 0,
-          bottom: r.bottom + 18
-        };
+        buildRose();
+        initBgPhrases();
       }
 
-      function drawBackgroundPhrases(dt, visibility) {
-        if (!showBgPhrases || visibility <= 0.01) return;
-
+      function drawBackgroundPhrases(elapsed, visibility) {
+        if (!showBgPhrases || visibility <= 0.02) return;
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        const centerX = width * 0.5;
-        const centerY = height * 0.54;
-        const protectRadius = Math.min(width, height) * 0.27;
+        const cx = width * 0.5;
+        const roseCY = height * 0.48;
+        const roseProtectR = Math.min(width, height) * 0.24;
 
         for (const p of bgPhrases) {
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
+          const driftX = Math.sin(elapsed * 0.35 + p.phase) * 8;
+          const driftY = Math.cos(elapsed * 0.28 + p.phase) * 5;
+          const px = p.x * width + driftX;
+          const py = p.y * height + driftY;
 
-          if (p.y < 0.14) {
-            p.y = 0.9;
-            p.x = Math.random();
-          }
-          if (p.x < -0.15) p.x = 1.15;
-          if (p.x > 1.15) p.x = -0.15;
-
-          const px = p.x * width;
-          const py = p.y * height;
-
-          // Защита HUD от перекрытия
+          // Защита от перекрытия главного текста
           if (
-            px > hudRect.left &&
-            px < hudRect.right &&
-            py > hudRect.top &&
-            py < hudRect.bottom
-          ) {
-            continue;
-          }
+            px > textBox.left && px < textBox.right &&
+            py > textBox.top - 10 && py < textBox.bottom + 14
+          ) continue;
 
-          // Защита центральной розы/сердца от перекрытия
-          const dist = Math.hypot(px - centerX, py - centerY);
-          if (dist < protectRadius) continue;
+          // Защита от перекрытия розы
+          if (Math.hypot(px - cx, py - roseCY) < roseProtectR) continue;
 
           ctx.font = `${p.size}px ui-monospace, monospace`;
-          ctx.fillStyle = `rgba(255, 165, 200, ${p.alpha * visibility})`;
+          ctx.fillStyle = `rgba(255, 175, 205, ${p.alpha * visibility})`;
           ctx.fillText(p.text, px, py);
         }
-
         ctx.restore();
       }
 
       function render(now) {
-        const dt = Math.min((now - (render.last || now)) / 1000, 0.05);
-        render.last = now;
-
         const elapsed = (now - startTime) / 1000;
         const t = elapsed % T_LOOP_END;
 
-        // Постоянно бегущие символы (обновляются каждые ~45 мс)
-        const shouldStepGlyphs = now - lastGlyphTick > 45;
-        if (shouldStepGlyphs) lastGlyphTick = now;
+        if (now - lastGlyphTick > 65) {
+          lastGlyphTick = now;
+          for (let i = 0; i < roseParticles.length; i++) {
+            if (Math.random() < 0.14) {
+              roseParticles[i].glyphIdx = (roseParticles[i].glyphIdx + 1) % DENSE_GLYPHS.length;
+            }
+          }
+        }
 
         ctx.clearRect(0, 0, width, height);
 
-        // Фазы анимации
+        // Прогресс фаз
         const bloomP = easeInOutCubic(clamp01(t / T_BLOOM_END));
         const fallRaw = clamp01((t - T_BLOOM_END) / (T_FALL_END - T_BLOOM_END));
-        const fallP = easeInOutCubic(fallRaw);
-        const ascendRaw = clamp01((t - T_FALL_END) / (T_ASCEND_END - T_FALL_END));
-        const ascendP = easeOutCubic(ascendRaw);
+        const formRaw = clamp01((t - T_FALL_END) / (T_FORM_END - T_FALL_END));
 
-        // Обновление HUD и статуса фазы
-        if (t < 1.1) {
+        if (t < 1.2) {
           phaseTag.textContent = "Вид сбоку";
-          hudTop.classList.remove("visible");
         } else if (t < T_BLOOM_END) {
           phaseTag.textContent = "Поворот и цветение";
-          hudTop.classList.remove("visible");
         } else if (t < T_FALL_END) {
-          phaseTag.textContent = "Опадание в сердце";
-          hudTop.classList.remove("visible");
+          phaseTag.textContent = "Опадание лепестков";
         } else {
           phaseTag.textContent = "Софья, я тебя люблю";
-          hudTop.classList.add("visible");
         }
 
-        // Дальний фон с переводами на других языках
-        drawBackgroundPhrases(dt, ascendP);
+        // Фоновые переводы проявляются вместе с надписью
+        drawBackgroundPhrases(elapsed, easeOutCubic(formRaw));
 
         const cx = width * 0.5;
-        const cy = height * 0.56;
+        const roseCY = height * (0.50 - bloomP * 0.02);
         const scale = Math.min(width, height) * 0.34;
 
-        // Угол обзора: от бокового диагонального (0.28) к более изометрическому (0.86)
-        const isoTilt = 0.28 + bloomP * 0.58;
-        // Постоянное вращение вокруг оси Y
-        const spin = elapsed * (0.65 + bloomP * 0.95);
-        // Раскрытие лепестков от бутона (0.28) до плотного цветения (1.0)
-        const openFactor = 0.28 + bloomP * 0.72;
+        // Поворот камеры: от диагонального вида сбоку (0.26) к изометрии (0.98)
+        const camTilt = 0.26 + bloomP * 0.72;
+        const cosC = Math.cos(camTilt);
+        const sinC = Math.sin(camTilt);
+
+        // Постоянное вращение розы вокруг своей оси
+        const spin = elapsed * (0.58 + bloomP * 0.55);
+
+        const projected = [];
+
+        for (let i = 0; i < roseParticles.length; i++) {
+          const p = roseParticles[i];
+          const ring = p.ring;
+
+          // Раскрытие лепестка наружу
+          const petalTilt = ring.tiltBase + (ring.tiltOpen - ring.tiltBase) * bloomP;
+          const rDist = ring.radius * (0.45 + 0.55 * bloomP) + p.v * ring.height * Math.sin(petalTilt);
+          const cupCurve = Math.pow(p.v, 1.8) * 0.14;
+          const ang = p.petalAngle + spin;
+
+          // Локальные 3D-координаты точки на лепестке
+          const lx = rDist + cupCurve * Math.sin(petalTilt);
+          const ly = ring.yOff + p.v * ring.height * Math.cos(petalTilt);
+          const lz = p.u * (0.55 + 0.45 * bloomP);
+
+          // Вращение вокруг Y
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+          const x3 = lx * cosA - lz * sinA;
+          const z3 = lx * sinA + lz * cosA;
+          const y3 = ly;
+
+          // Наклон в изометрию (вокруг X)
+          const yIso = y3 * cosC - z3 * sinC;
+          const zIso = y3 * sinC + z3 * cosC;
+
+          let rx = cx + x3 * scale;
+          let ry = roseCY - yIso * scale;
+          let depth = zIso;
+
+          // Цвет лепестка: глубокий бордовый у основания, алый в середине, нежно-розовая кромка по краю
+          let red, green, blue, alpha;
+          if (p.isEdge) {
+            red = 255;
+            green = 165;
+            blue = 198;
+            alpha = 0.96;
+          } else {
+            const vShade = 0.28 + 0.72 * p.v;
+            red = Math.round(135 + 120 * vShade);
+            green = Math.round(18 + 68 * Math.pow(p.v, 2.2));
+            blue = Math.round(48 + 75 * vShade);
+            alpha = 0.88;
+          }
+
+          let glyph = p.isEdge
+            ? EDGE_GLYPHS[p.glyphIdx % EDGE_GLYPHS.length]
+            : DENSE_GLYPHS[p.glyphIdx];
+
+          let fontSize = Math.max(7, Math.min(11, Math.round(scale * 0.036)));
+
+          // ФАЗА ОПАДАНИЯ (после 4.2 с): лепестки реально падают вниз
+          if (fallRaw > 0) {
+            const localFall = clamp01((fallRaw - p.delay * 0.35) / 0.65);
+            const easedFall = easeInQuad(localFall);
+
+            const fallTargetX = rx + Math.sin(elapsed * 2 + p.swaySeed) * 28 * localFall + p.fallX * 90 * localFall;
+            const fallTargetY = height * 0.78 + p.fallY * 140;
+
+            rx = rx * (1 - easedFall) + fallTargetX * easedFall;
+            ry = ry * (1 - easedFall) + fallTargetY * easedFall;
+
+            if (p.role === "heart") {
+              const ht = heartTargets[p.heartTargetIdx];
+              const heartMix = easeInOutCubic(clamp01((localFall - 0.15) / 0.85));
+              rx = rx * (1 - heartMix) + ht.x * heartMix;
+              ry = ry * (1 - heartMix) + ht.y * heartMix;
+            }
+          }
+
+          // ФАЗА СБОРКИ НАДПИСЕЙ: опавшие символы взлетают и складываются в буквы
+          if (formRaw > 0) {
+            const localForm = easeOutCubic(clamp01((formRaw - p.delay * 0.25) / 0.75));
+            if (p.role === "text" && textTargets.length > 0) {
+              const tt = textTargets[p.textTargetIdx];
+              rx = rx * (1 - localForm) + tt.x * localForm;
+              ry = ry * (1 - localForm) + tt.y * localForm;
+              red = 255;
+              green = Math.round(green + (225 - green) * localForm);
+              blue = Math.round(blue + (240 - blue) * localForm);
+              alpha = 0.96;
+              fontSize = tt.isMain
+                ? Math.max(8, Math.min(11, Math.round(width * 0.019)))
+                : Math.max(6, Math.min(9, Math.round(width * 0.014)));
+            } else if (p.role === "heart") {
+              // Сердце мягко пульсирует под розой
+              const pulse = 1 + Math.sin(elapsed * 3.4) * 0.045;
+              const hcx = width * 0.5;
+              const hcy = height * 0.77;
+              rx = hcx + (rx - hcx) * pulse;
+              ry = hcy + (ry - hcy) * pulse;
+              red = 255;
+              green = 95;
+              blue = 152;
+              alpha = 0.95;
+            } else {
+              // Часть падающих лепестков плавно опускается внизу как декор
+              alpha *= 0.42;
+            }
+          }
+
+          projected.push({ rx, ry, depth, red, green, blue, alpha, glyph, fontSize });
+        }
+
+        projected.sort((a, b) => a.depth - b.depth);
 
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        // Сортировка по глубине для плотных лепестков
-        const projected = [];
-
-        for (let i = 0; i < PARTICLE_COUNT; i++) {
-          const p = particles[i];
-          if (shouldStepGlyphs) {
-            p.glyphIdx = (p.glyphIdx + (p.layer % 2 === 0 ? 1 : 2)) % GLYPHS.length;
-          }
-
-          // Координаты розы в 3D
-          const r = (0.14 + p.rNorm * 0.86) * openFactor;
-          const angle = p.theta + spin + p.rNorm * (1.2 + bloomP * 2.4);
-          const cup = Math.pow(p.rNorm, 1.45) * (0.55 - 0.25 * bloomP) + p.petalWave * 0.14 * openFactor;
-
-          const x3 = Math.cos(angle) * r;
-          const z3 = Math.sin(angle) * r;
-          const y3 = -cup + (p.layer - 2.5) * 0.055 * (1 - 0.35 * bloomP);
-
-          // Наклон в изометрию (вокруг оси X)
-          const cosT = Math.cos(isoTilt);
-          const sinT = Math.sin(isoTilt);
-          const yIso = y3 * cosT - z3 * sinT;
-          const zIso = y3 * sinT + z3 * cosT;
-
-          let rx = cx + x3 * scale;
-          let ry = cy + yIso * scale;
-          let depth = zIso;
-
-          // Переход 1: опадание лепестков в форму сердца (после 4-й секунды)
-          if (fallP > 0) {
-            const localFall = easeInOutCubic(clamp01((fallRaw - p.fallDelay * 0.35) / 0.65));
-            const heartX = cx + p.hx * scale * 1.05;
-            const heartY = cy + p.hy * scale * 1.05 + (1 - localFall) * 16;
-
-            // Небольшой дуговой полёт вниз
-            const arcY = Math.sin(localFall * Math.PI) * 28;
-            rx = rx * (1 - localFall) + heartX * localFall;
-            ry = ry * (1 - localFall) + heartY * localFall + arcY;
-          }
-
-          // Переход 2: часть символов взлетает вверх к фразе, оставаясь аккуратной рамкой вокруг сердца
-          let alpha = 0.82;
-          if (ascendP > 0) {
-            const localAsc = easeOutCubic(clamp01((ascendRaw - p.ascendDelay * 0.3) / 0.7));
-            const isAscendingGroup = p.i % 5 === 0;
-            if (isAscendingGroup) {
-              const targetY = Math.max(hudRect.bottom + 26, cy - scale * 1.18);
-              const targetX = cx + p.driftX * scale * 1.45;
-              rx = rx * (1 - localAsc) + targetX * localAsc;
-              ry = ry * (1 - localAsc) + targetY * localAsc - localAsc * 10;
-              alpha = 0.35 + (1 - localAsc) * 0.3;
-            } else {
-              // Сердце слегка пульсирует
-              const pulse = 1 + Math.sin(elapsed * 3.2) * 0.035;
-              rx = cx + (rx - cx) * pulse;
-              ry = cy + (ry - cy) * pulse;
-              alpha = 0.92;
-            }
-          }
-
-          projected.push({
-            rx,
-            ry,
-            depth,
-            alpha,
-            layer: p.layer,
-            rNorm: p.rNorm,
-            glyph: GLYPHS[p.glyphIdx]
-          });
-        }
-
-        projected.sort((a, b) => a.depth - b.depth);
-
-        const fontSize = Math.max(8, Math.min(12, Math.round(scale * 0.042)));
-        ctx.font = `${fontSize}px ui-monospace, monospace`;
-
         for (let i = 0; i < projected.length; i++) {
           const item = projected[i];
-          const shade = 0.52 + 0.48 * clamp01((item.depth + 1) * 0.5);
-          const red = Math.round(235 + 20 * item.rNorm);
-          const green = Math.round(52 + 95 * Math.pow(item.rNorm, 1.8) * shade);
-          const blue = Math.round(105 + 85 * (1 - shade));
-
-          ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${item.alpha * shade})`;
+          const shade = 0.65 + 0.35 * clamp01((item.depth + 1) * 0.5);
+          ctx.font = `700 ${item.fontSize}px ui-monospace, monospace`;
+          ctx.fillStyle = `rgba(${Math.round(item.red * shade)}, ${Math.round(item.green * shade)}, ${Math.round(item.blue * shade)}, ${item.alpha})`;
           ctx.fillText(item.glyph, item.rx, item.ry);
         }
 
@@ -486,7 +548,6 @@
 
       replayBtn.addEventListener("click", () => {
         startTime = performance.now();
-        hudTop.classList.remove("visible");
       });
 
       toggleBgBtn.addEventListener("click", () => {
@@ -496,8 +557,6 @@
 
       window.addEventListener("resize", resize);
       resize();
-      initParticles();
-      initBgPhrases();
       requestAnimationFrame(render);
     })();
   </script>
