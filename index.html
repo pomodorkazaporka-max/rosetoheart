@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Cyber Rose to Heart</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ASCII Rose → Heart</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     html, body {
@@ -11,41 +11,20 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #06040a;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: #040308;
       overflow: hidden;
-      font-family: 'Courier New', Courier, monospace;
+      font-family: "Courier New", Consolas, monospace;
+      touch-action: manipulation;
     }
     canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
+      display: block;
       width: 100vw;
       height: 100vh;
-      display: block;
-    }
-    #code-overlay {
-      position: absolute;
-      bottom: 25px;
-      left: 50%;
-      transform: translateX(-50%);
-      color: rgba(0, 255, 127, 0.75);
-      font-size: 11px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      text-align: center;
-      pointer-events: none;
-      text-shadow: 0 0 10px rgba(0, 255, 127, 0.4);
-      z-index: 10;
-      width: 80%;
     }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div id="code-overlay">INITIALIZING MATRIX // BLOOMING // TRANSFORM_TO_HEART</div>
 
   <script>
     const tg = window.Telegram?.WebApp;
@@ -54,247 +33,385 @@
 
     const canvas = document.getElementById("c");
     const ctx = canvas.getContext("2d");
-    const overlay = document.getElementById("code-overlay");
 
+    let W = 0, H = 0, dpr = 1;
     function resize() {
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
     window.addEventListener("resize", resize);
 
-    // Математика 3D трансформации
-    class Particle {
-      constructor(u, v, petalIdx) {
-        this.u = u; // параметр по окружности (0..2PI)
-        this.v = v; // параметр от центра наружу (0..1)
-        this.petalIdx = petalIdx;
-        this.codeChar = Math.random() > 0.5 ? '1' : '0';
-        this.codeSpeed = 0.02 + Math.random() * 0.03;
-        this.codeOffset = Math.random() * 10;
-        
-        // Базовое состояние
-        this.x = 0; this.y = 0; this.z = 0;
-        // Координаты трансформации
-        this.rx = 0; this.ry = 0; this.rz = 0; // Роза
-        this.hx = 0; this.hy = 0; this.hz = 0; // Сердце
-      }
+    // Глифы для ASCII-анимации
+    const GLYPHS = "@#%&$*+=~:;.,!?<>[]{}|/\\^01".split("");
+    const pick = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
 
-      calculateRose() {
-        const theta = this.u;
-        const r = this.v;
-        
-        // Лепестки розы (математическая спираль Гвидо Гранди + рельеф)
-        const n = 6; 
-        const wave = Math.sin(n * theta + r * 10) * 0.25 * (1 - r);
-        const petalShape = r * (1 + 0.4 * Math.sin(this.petalIdx * 1.5 + theta));
-        
-        // Цветок: воронка по Z
-        this.rx = petalShape * Math.cos(theta) * 1.35;
-        this.ry = petalShape * Math.sin(theta) * 1.35;
-        this.rz = -Math.pow(r, 0.6) * 1.2 + wave - 0.2;
-        
-        // Добавим спиральный бутон в центре
-        if (r < 0.25) {
-          this.rz -= (0.25 - r) * 2.5;
-        }
-      }
+    // Главные 4 надписи (строгий порядок)
+    const MAIN_LINES = [
+      "Sofja, ich liebe dich",
+      "Софья, я тебя люблю",
+      "Sofja, I love you",
+      "Софіє, я тебе люблю"
+    ];
 
-      calculateHeart() {
-        const theta = this.u;
-        const r = this.v;
-        
-        // Математическая кривая сердца в 3D
-        const angle = theta;
-        const hScale = r * 1.3;
-        
-        const hX = 16 * Math.pow(Math.sin(angle), 3) / 13;
-        const hY = -(13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle)) / 13;
-        
-        this.hx = hX * hScale * 1.25;
-        this.hy = hY * hScale * 1.25;
-        this.hz = (r - 0.5) * 0.25 * Math.sin(angle * 2);
-      }
-    }
+    // Фоновые фразы на других языках
+    const BG_PHRASES = [
+      "Sofja, je t'aime",
+      "Sofja, ti amo",
+      "Sofja, te amo",
+      "Sofja, eu te amo",
+      "Sofja, ik hou van jou",
+      "Sofja, kocham cię",
+      "Sofja, miluji tě",
+      "Sofja, ľúbim ťa",
+      "Sofja, szeretlek",
+      "Sofja, te iubesc",
+      "Sofja, seni seviyorum",
+      "Sofja, jag älskar dig",
+      "Sofja, jeg elsker deg",
+      "Sofja, rakastan sinua",
+      "Sofja, σ' αγαπώ",
+      "Sofja, 愛してる",
+      "Sofja, 사랑해",
+      "Sofja, 我爱你",
+      "Sofja, أنا أحبك"
+    ];
 
-    // Создаём облако точек для розы
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    // 3D-точки бутона/розы (с разделением на сердце и опадающие лепестки)
     const particles = [];
-    const numPetals = 8;
-    const pointsPerPetal = 320;
+    const LAYERS = 5;
+    const PER_LAYER = 175;
 
-    for (let p = 0; p < numPetals; p++) {
-      for (let i = 0; i < pointsPerPetal; i++) {
-        const u = (i / pointsPerPetal) * Math.PI * 2;
-        const v = 0.05 + 0.95 * Math.random();
-        const pt = new Particle(u, v, p);
-        pt.calculateRose();
-        pt.calculateHeart();
-        particles.push(pt);
-      }
-    }
+    for (let layer = 0; layer < LAYERS; layer++) {
+      const layerFrac = layer / (LAYERS - 1);
+      for (let i = 0; i < PER_LAYER; i++) {
+        const u = (i / PER_LAYER) * Math.PI * 2 + layer * 0.6;
+        const v = 0.12 + 0.88 * Math.random();
+        const isFalling = layer >= 2 && (i % 3 !== 0 || layer === 4);
 
-    // Стебель и листья (код)
-    const stemPoints = [];
-    for (let i = 0; i < 400; i++) {
-      const t = i / 400;
-      const waveX = Math.sin(t * 4) * 0.15;
-      stemPoints.push({
-        t: t,
-        x: waveX,
-        y: t * 2.2 + 0.2,
-        z: Math.cos(t * 5) * 0.1,
-        char: Math.random() > 0.5 ? '1' : '0'
-      });
-    }
+        // Координаты сердца (2D в плоскости XY, с лёгким объёмом)
+        const ha = u;
+        const hScale = (0.28 + 0.72 * v) * 0.088;
+        const hx = 16 * Math.pow(Math.sin(ha), 3) * hScale;
+        const hy = -(13 * Math.cos(ha) - 5 * Math.cos(2 * ha) - 2 * Math.cos(3 * ha) - Math.cos(4 * ha)) * hScale;
+        const hz = (Math.random() - 0.5) * 0.18;
 
-    let time = 0;
-    const symbols = "01010101<>[]{}+-*/$#@&%".split("");
+        // Направление взрыва
+        const expAngle = Math.random() * Math.PI * 2;
+        const expSpeed = 0.45 + Math.random() * 1.45;
 
-    function render() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      
-      // Эффект легкого шлейфа
-      ctx.fillStyle = "rgba(6, 4, 10, 0.18)";
-      ctx.fillRect(0, 0, w, h);
-
-      // Глобальный тайминг анимации
-      const cycle = (time * 0.18) % (Math.PI * 2);
-      
-      // Фаза расцвета и трансформации:
-      // 0..0.4: Бутон растет и вращается
-      // 0.4..0.65: Распускается роза
-      // 0.65..1.0: Складывается в сердце и бьется
-      let morph = 0;
-      let phaseText = "COMPILING_ROSE_MATRIX // RUN";
-      
-      const bloomProgress = Math.min(1, time * 0.015); // Раскрытие
-      
-      if (time > 65) {
-        // Плавный переход в сердце (0 -> 1)
-        morph = Math.min(1, (time - 65) * 0.012);
-        phaseText = morph < 0.95 
-          ? `MORPHING: ROSE -> HEART [${Math.floor(morph * 100)}%]` 
-          : "HEART_FORM_CONNECTED // STATUS: PULSING ❤️";
-      } else if (time > 30) {
-        phaseText = "ROSE_BLOOM_ACTIVE // CODE_STREAM: ON";
-      }
-      
-      overlay.innerText = phaseText;
-
-      // Углы поворота в 3D
-      const rotY = cycle * 0.7; // Вращение по оси Y
-      const rotX = 0.5 + Math.sin(time * 0.02) * 0.15; // Наклон вперед
-      const scale = Math.min(w, h) * 0.18 * (0.6 + bloomProgress * 0.4);
-
-      // Матрица поворота
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-
-      // 1. Отрисовка стебля (если не полностью в сердце)
-      if (morph < 0.95) {
-        const stemOpacity = (1 - morph) * 0.75;
-        ctx.font = "8px monospace";
-        ctx.shadowBlur = 4;
-        ctx.shadowColor = "rgba(0, 255, 127, 0.6)";
-
-        stemPoints.forEach(p => {
-          // 3D вращение
-          let x1 = p.x;
-          let y1 = p.y;
-          let z1 = p.z;
-
-          // Поворот по Y
-          let x2 = x1 * cosY - z1 * sinY;
-          let z2 = x1 * sinY + z1 * cosY;
-          // Поворот по X
-          let y3 = y1 * cosX - z2 * sinX;
-          let z3 = y1 * sinX + z2 * cosX;
-
-          // Проекция на экран
-          const d = 4.5;
-          const perspective = d / (d + z3);
-          const screenX = w / 2 + x2 * scale * perspective;
-          const screenY = h / 2.3 + y3 * scale * perspective;
-
-          if (Math.random() < 0.25) {
-            ctx.fillStyle = `rgba(0, 255, 127, ${stemOpacity})`;
-            ctx.fillText(p.char, screenX, screenY);
-          } else {
-            ctx.fillStyle = `rgba(34, 180, 90, ${stemOpacity * 0.4})`;
-            ctx.fillRect(screenX, screenY, 1.5, 1.5);
-          }
+        particles.push({
+          layer,
+          layerFrac,
+          u,
+          v,
+          isFalling,
+          hx, hy, hz,
+          glyph: pick(),
+          flicker: Math.floor(Math.random() * 8),
+          fallDelay: Math.random() * 0.55,
+          fallDrift: (Math.random() - 0.5) * 1.1,
+          expVx: Math.cos(expAngle) * expSpeed,
+          expVy: Math.sin(expAngle) * expSpeed - 0.25,
+          ex: 0, ey: 0, // позиция в момент взрыва
+          tx: 0, ty: 0  // цель (в верхние надписи или фон)
         });
       }
+    }
 
-      // 2. Отрисовка лепестков / частиц цветка
-      const pulse = 1 + (morph > 0.8 ? Math.sin(time * 0.09) * 0.05 : 0);
-      
-      particles.forEach((p, idx) => {
-        // Плавная интерполяция между Розой и Сердцем
-        const targetX = (1 - morph) * p.rx + morph * p.hx * pulse;
-        const targetY = (1 - morph) * p.ry + morph * p.hy * pulse;
-        const targetZ = (1 - morph) * p.rz + morph * p.hz;
+    // Стебель из символов (виден сбоку и при раскрытии)
+    const stem = [];
+    for (let i = 0; i < 110; i++) {
+      const t = i / 110;
+      stem.push({
+        t,
+        x: Math.sin(t * 5) * 0.06,
+        y: 0.35 + t * 1.85,
+        z: Math.cos(t * 4) * 0.04,
+        glyph: (i % 7 === 0) ? "/" : (i % 5 === 0 ? "\\" : "|"),
+        leaf: i === 42 || i === 68 ? (i === 42 ? -1 : 1) : 0
+      });
+    }
 
-        // Вращение в 3D
-        // Поворот по Y
-        let x1 = targetX * cosY - targetZ * sinY;
-        let z1 = targetX * sinY + targetZ * cosY;
-        // Поворот по X
-        let y2 = targetY * cosX - z1 * sinX;
-        let z2 = targetY * sinX + z1 * cosX;
+    // Фоновые строки с фразами на других языках
+    const bgLines = [];
+    function buildBgLines() {
+      bgLines.length = 0;
+      const rows = Math.ceil(H / 22);
+      for (let r = 0; r < rows; r++) {
+        const y = r * 22 + 14;
+        const phrase = BG_PHRASES[r % BG_PHRASES.length];
+        bgLines.push({
+          y,
+          text: (phrase + "   •   ").repeat(4),
+          speed: (r % 2 === 0 ? 1 : -1) * (10 + (r % 4) * 4),
+          offset: Math.random() * 400
+        });
+      }
+    }
+    buildBgLines();
+    window.addEventListener("resize", buildBgLines);
 
-        // Проекция
-        const d = 4.5;
-        const perspective = d / (d + z2);
-        const screenX = w / 2 + x1 * scale * perspective;
-        const screenY = h / 2.2 + y2 * scale * perspective;
-
-        // Бегущий код: периодически меняем символ
-        if ((Math.floor(time * 5 + p.codeOffset)) % 20 === 0) {
-          p.codeChar = symbols[Math.floor(Math.random() * symbols.length)];
-        }
-
-        // Градиент цвета: от розы (ярко-красный/пурпурный) к сердцу (светящийся неон)
-        const codeProgress = (time * p.codeSpeed + p.codeOffset) % 1;
-        const isBrightCode = codeProgress < 0.12;
-
-        let rColor, gColor, bColor, alpha;
-        
-        if (morph < 0.5) {
-          // Цвета розы
-          const distFromCenter = p.v;
-          rColor = Math.floor(220 + distFromCenter * 35);
-          gColor = Math.floor(20 + (1 - distFromCenter) * 40);
-          bColor = Math.floor(60 + (1 - distFromCenter) * 80);
-          alpha = 0.5 + (1 - distFromCenter) * 0.4;
-        } else {
-          // Цвета сердца (светящийся малиновый неон + розовый)
-          rColor = 255;
-          gColor = Math.floor(30 + Math.sin(p.u * 3) * 20);
-          bColor = Math.floor(110 + Math.cos(p.u) * 40);
-          alpha = 0.7 + Math.sin(p.u) * 0.2;
-        }
-
-        if (isBrightCode) {
-          // Вспыхивающий код на лепестках
-          ctx.fillStyle = `rgba(255, 200, 220, ${alpha * 1.0})`;
-          ctx.font = "8px monospace";
-          ctx.fillText(p.codeChar, screenX, screenY);
-        } else {
-          // Матричные точки лепестков
-          ctx.fillStyle = `rgba(${rColor}, ${gColor}, ${bColor}, ${alpha * 0.7})`;
-          ctx.fillRect(screenX, screenY, 1.8, 1.8);
+    // Позиции символов для 4 верхних надписей (для прилёта из взрыва)
+    const textTargets = [];
+    function buildTextTargets() {
+      textTargets.length = 0;
+      const fontSize = clamp(Math.floor(Math.min(W / 24, 22)), 13, 22);
+      const lineGap = fontSize * 1.55;
+      const startY = Math.max(46, H * 0.12);
+      ctx.font = `bold ${fontSize}px "Courier New", Consolas, monospace`;
+      MAIN_LINES.forEach((line, li) => {
+        const width = ctx.measureText(line).width;
+        const startX = (W - width) / 2;
+        let x = startX;
+        for (let ci = 0; ci < line.length; ci++) {
+          const ch = line[ci];
+          const cw = ctx.measureText(ch).width;
+          if (ch !== " ") {
+            textTargets.push({
+              x: x + cw * 0.5,
+              y: startY + li * lineGap,
+              ch,
+              li,
+              fontSize
+            });
+          }
+          x += cw;
         }
       });
 
-      time += 0.35;
-      requestAnimationFrame(render);
+      // Назначаем цели опадающим частицам
+      particles.forEach((p, idx) => {
+        if (textTargets.length > 0 && idx < textTargets.length) {
+          p.tx = textTargets[idx].x;
+          p.ty = textTargets[idx].y;
+        } else {
+          p.tx = Math.random() * W;
+          p.ty = Math.random() * H;
+        }
+      });
+    }
+    buildTextTargets();
+    window.addEventListener("resize", buildTextTargets);
+
+    // Вычисление 3D-позиции точки бутона в зависимости от раскрытия (0..1)
+    function rosePoint(p, bloom, swirlTime) {
+      const petalCount = 5 + p.layer;
+      const lobe = 0.72 + 0.28 * Math.sin(petalCount * p.u + p.layer * 1.1);
+      // Закрытый бутон: узкий и вытянутый вверх
+      const closedR = (0.08 + p.layerFrac * 0.28) * Math.sin(p.v * Math.PI * 0.85) * lobe;
+      const closedY = 0.35 - p.v * 1.15;
+
+      // Раскрытая роза: широкие слои лепестков, загнутые наружу
+      const openR = (0.18 + p.v * (0.62 + p.layerFrac * 0.88)) * lobe;
+      const curl = Math.pow(p.v, 1.8) * (0.55 - p.layerFrac * 0.95);
+      const openY = 0.25 - p.v * (0.45 - p.layerFrac * 0.25) - curl * 0.45;
+
+      const r = lerp(closedR, openR, bloom);
+      const y = lerp(closedY, openY, bloom);
+      const ang = p.u + swirlTime * (0.55 + p.layerFrac * 0.45) + (1 - p.layerFrac) * 0.4 * p.v;
+
+      return {
+        x: Math.cos(ang) * r,
+        y,
+        z: Math.sin(ang) * r
+      };
     }
 
-    render();
+    function project(x, y, z, rotX, rotY, scale, cy) {
+      // Y-rotation
+      const cyr = Math.cos(rotY), syr = Math.sin(rotY);
+      const x1 = x * cyr - z * syr;
+      const z1 = x * syr + z * cyr;
+      // X-rotation
+      const cxr = Math.cos(rotX), sxr = Math.sin(rotX);
+      const y2 = y * cxr - z1 * sxr;
+      const z2 = y * sxr + z1 * cxr;
+
+      const d = 4.6;
+      const persp = d / (d + z2);
+      return {
+        sx: W * 0.5 + x1 * scale * persp,
+        sy: cy + y2 * scale * persp,
+        z: z2,
+        persp
+      };
+    }
+
+    let start = performance.now();
+    let frame = 0;
+
+    // Клик / тап перезапускает анимацию с начала
+    window.addEventListener("pointerdown", () => {
+      start = performance.now();
+    });
+
+    function draw(now) {
+      const t = (now - start) / 1000;
+      frame++;
+
+      // Тёмный фон с мягким шлейфом
+      ctx.fillStyle = "rgba(4, 3, 8, 0.34)";
+      ctx.fillRect(0, 0, W, H);
+
+      // Тайминг фаз:
+      // 0..3.0s  — вид сбоку, закрытый бутон
+      // 3.0..7.5s — переход в изометрию + раскрытие
+      // 7.5..11.5s — ~4 сек медленного кружения лепестков
+      // 11.5..15.0s — опадение лепестков + перестроение в сердце
+      // 15.0s+ — взрыв опавших лепестков, 4 надписи сверху, фон на других языках
+      const isoT = ease(clamp((t - 3.0) / 4.5, 0, 1));
+      const bloomT = ease(clamp((t - 3.0) / 4.5, 0, 1));
+      const swirlTime = t > 7.5 ? (t - 7.5) * 0.65 : (t - 3.0) * 0.12 * isoT;
+      const fallT = clamp((t - 11.5) / 3.5, 0, 1);
+      const heartT = ease(clamp((t - 11.5) / 3.2, 0, 1));
+      const explodeT = clamp((t - 15.0) / 2.6, 0, 1);
+      const textRevealT = ease(clamp((t - 15.8) / 2.2, 0, 1));
+      const bgRevealT = ease(clamp((t - 16.0) / 3.0, 0, 1));
+
+      // Ракурс камеры: 0 (строгий вид сбоку) -> изометрия
+      const rotX = lerp(0.0, 0.62, isoT) * (1 - heartT * 0.92);
+      const rotY = (t < 3.0 ? 0 : (t - 3.0) * 0.28) * (1 - heartT * 0.82);
+
+      const scale = Math.min(W, H) * (0.28 + 0.04 * isoT);
+      const centerY = lerp(H * 0.50, H * 0.58, textRevealT);
+
+      // 1. Фоновые фразы на других языках (появляются после взрыва, приглушённо)
+      if (bgRevealT > 0.01) {
+        ctx.font = `12px "Courier New", Consolas, monospace`;
+        ctx.fillStyle = `rgba(210, 120, 165, ${0.14 * bgRevealT})`;
+        for (let i = 0; i < bgLines.length; i++) {
+          const line = bgLines[i];
+          const x = ((t * line.speed + line.offset) % 320) - 320;
+          ctx.fillText(line.text, x, line.y);
+        }
+      }
+
+      // 2. Стебель (исчезает при формировании сердца)
+      const stemAlpha = (1 - heartT) * 0.72;
+      if (stemAlpha > 0.02) {
+        ctx.font = `12px "Courier New", Consolas, monospace`;
+        for (let i = 0; i < stem.length; i++) {
+          const s = stem[i];
+          const pr = project(s.x, s.y, s.z, rotX, rotY, scale, centerY);
+          const ch = (frame + i) % 18 === 0 ? pick() : s.glyph;
+          ctx.fillStyle = `rgba(60, 220, 130, ${stemAlpha})`;
+          ctx.fillText(ch, pr.sx, pr.sy);
+          if (s.leaf !== 0) {
+            for (let k = 1; k <= 6; k++) {
+              const lpr = project(s.x + s.leaf * k * 0.06, s.y - k * 0.025, s.z, rotX, rotY, scale, centerY);
+              ctx.fillText(s.leaf < 0 ? "<" : ">", lpr.sx, lpr.sy);
+            }
+          }
+        }
+      }
+
+      // 3. Частицы розы / сердца / опавших лепестков / взрыва
+      const pulse = 1 + (heartT > 0.8 ? Math.sin(t * 5.2) * 0.055 : 0);
+      ctx.font = `bold 11px "Courier New", Consolas, monospace`;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+
+        // Непрерывная смена символов
+        if ((frame + p.flicker) % 7 === 0) {
+          p.glyph = pick();
+        }
+
+        let sx = 0, sy = 0, alpha = 0.85, color = "";
+
+        if (!p.isFalling) {
+          // Эти лепестки перестраиваются в форму сердца
+          const rp = rosePoint(p, bloomT, swirlTime);
+          const x = lerp(rp.x, p.hx * pulse, heartT);
+          const y = lerp(rp.y, p.hy * pulse, heartT);
+          const z = lerp(rp.z, p.hz, heartT);
+          const pr = project(x, y, z, rotX, rotY, scale, centerY);
+          sx = pr.sx;
+          sy = pr.sy;
+
+          const rCol = Math.floor(lerp(220, 255, heartT));
+          const gCol = Math.floor(lerp(35 + p.layerFrac * 45, 50, heartT));
+          const bCol = Math.floor(lerp(90 + (1 - p.layerFrac) * 60, 130, heartT));
+          alpha = clamp(0.42 + (1 - pr.z) * 0.25 + heartT * 0.2, 0.25, 0.98);
+          color = `rgba(${rCol}, ${gCol}, ${bCol}, ${alpha})`;
+        } else {
+          // Опадающие лепестки -> взрыв -> сбор в надписи и фон
+          const rp = rosePoint(p, bloomT, swirlTime);
+          const localFall = clamp((fallT - p.fallDelay * 0.6) / 0.75, 0, 1);
+          const fy = rp.y + ease(localFall) * 1.45;
+          const fx = rp.x + p.fallDrift * localFall;
+          const pr = project(fx, fy, rp.z, rotX, rotY, scale, centerY);
+
+          if (explodeT <= 0) {
+            sx = pr.sx;
+            sy = pr.sy;
+            alpha = 0.75 * (1 - localFall * 0.2);
+            color = `rgba(255, 110, 150, ${alpha})`;
+          } else {
+            // Взрыв вспышкой и плавный перелёт к целям (4 надписи + фон)
+            const burst = ease(clamp(explodeT / 0.45, 0, 1));
+            const settle = ease(clamp((explodeT - 0.25) / 0.75, 0, 1));
+            const bx = pr.sx + p.expVx * burst * Math.min(W, H) * 0.42;
+            const by = pr.sy + p.expVy * burst * Math.min(W, H) * 0.42;
+            sx = lerp(bx, p.tx, settle);
+            sy = lerp(by, p.ty, settle);
+            alpha = lerp(1.0, 0.18, settle);
+            color = `rgba(255, 205, 225, ${alpha})`;
+          }
+        }
+
+        ctx.fillStyle = color;
+        ctx.fillText(p.glyph, sx, sy);
+      }
+
+      // 4. Финальные 4 чёткие надписи сверху
+      if (textRevealT > 0.01) {
+        const fontSize = clamp(Math.floor(Math.min(W / 24, 22)), 13, 22);
+        const lineGap = fontSize * 1.55;
+        const startY = Math.max(46, H * 0.12);
+        ctx.font = `bold ${fontSize}px "Courier New", Consolas, monospace`;
+        ctx.textAlign = "center";
+
+        for (let li = 0; li < MAIN_LINES.length; li++) {
+          const line = MAIN_LINES[li];
+          const localA = ease(clamp((textRevealT - li * 0.12) / 0.55, 0, 1));
+          const y = startY + li * lineGap;
+
+          // По мере проявления случайные глифы фиксируются в нужные буквы
+          let out = "";
+          for (let ci = 0; ci < line.length; ci++) {
+            const ch = line[ci];
+            if (ch === " ") {
+              out += " ";
+            } else if (localA > 0.85 || Math.random() < localA * 0.9) {
+              out += ch;
+            } else {
+              out += pick();
+            }
+          }
+
+          ctx.shadowBlur = 12 * localA;
+          ctx.shadowColor = "rgba(255, 90, 150, 0.85)";
+          ctx.fillStyle = `rgba(255, 232, 242, ${localA})`;
+          ctx.fillText(out, W / 2, y);
+        }
+        ctx.shadowBlur = 0;
+        ctx.textAlign = "left";
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    requestAnimationFrame(draw);
   </script>
 </body>
 </html>
