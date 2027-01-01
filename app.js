@@ -20,7 +20,7 @@
     W=window.innerWidth;H=window.innerHeight;
     canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
     ctx.setTransform(DPR,0,0,DPR,0,0);
-    stars=Array.from({length:Math.floor(W*H/8500)},()=>({x:rand(0,W),y:rand(0,H),r:rand(.4,1.3),p:rand(0,TAU)}));
+    stars=Array.from({length:Math.floor(W*H/5200)},()=>({x:rand(0,W),y:rand(0,H),r:rand(.4,1.3),p:rand(0,TAU)}));
   }
   window.addEventListener("resize",resize);resize();
 
@@ -98,29 +98,6 @@
     }
   }
 
-  function drawStem(cx,cy,scale,now,alpha){
-    ctx.textAlign="center";ctx.textBaseline="middle";
-    const count=42;
-    for(let i=0;i<count;i++){
-      const t=i/(count-1),y=cy+35*scale+t*185*scale;
-      const sway=Math.sin(now*.0007+t*3)*3*scale;
-      ctx.font=`${Math.max(8,12*scale)}px monospace`;
-      ctx.fillStyle=`rgba(112,183,126,${alpha*(.65+.2*Math.sin(i))})`;
-      ctx.fillText(["╱","│","╲","·"][i%4],cx+sway+Math.sin(t*5)*3*scale,y);
-    }
-    // Two recognizable leaves, not just random green marks.
-    for(const side of [-1,1]){
-      for(let i=0;i<35;i++){
-        const t=i/34;
-        const x=cx+side*(12+54*t)*scale;
-        const y=cy+125*scale+side*12*t*scale+Math.sin(t*Math.PI)*-18*scale;
-        ctx.font=`${Math.max(7,10*scale)}px monospace`;
-        ctx.fillStyle=`rgba(94,174,111,${alpha*.78})`;
-        ctx.fillText(i%3===0?"✧":i%2===0?"/":"·",x,y);
-      }
-    }
-  }
-
   function drawRose(cx,cy,scale,now,elapsed,roseAlpha){
     const opening=easeOut((elapsed-.65)/5.35);
     const elevation=.14+.62*smooth((elapsed-.25)/5.8);
@@ -177,13 +154,19 @@
     return {opening,elevation,spin};
   }
 
+  // Each falling unit is a complete curved petal made of many rose-glyphs.
+  // The petals stay intact while falling; only later do their glyphs stream into the words.
   function addFallingPetals(cx,cy,scale){
-    if(particles.length>520)return;
-    for(let i=0;i<5;i++){
-      const a=rand(0,TAU),r=rand(28,85);
-      particles.push({x:cx+Math.cos(a)*r*scale,y:cy+Math.sin(a)*r*scale,
-        vx:rand(-45,45),vy:rand(20,75),life:rand(2.4,4.5),age:0,
-        char:["*","%","@","✦","·","+"][Math.floor(rand(0,6))],size:rand(8,14),rot:rand(-2,2)});
+    if(particles.length>220)return;
+    for(let i=0;i<2;i++){
+      const a=rand(0,TAU),r=rand(30,78)*scale;
+      const glyphs=Array.from({length:27},(_,k)=>({
+        u:rand(-1,1),v:rand(0,1),
+        char:["@","%","&","*","+","✦","·"][Math.floor(rand(0,7))]
+      }));
+      particles.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,
+        vx:Math.cos(a)*rand(12,48),vy:rand(22,62),life:rand(3.2,4.7),age:0,
+        rot:rand(-1.5,1.5),spin:rand(-1.8,1.8),scale:scale*rand(.72,1.02),glyphs});
     }
   }
 
@@ -192,27 +175,35 @@
     {text:"Sophia, I love you",lang:"ENGLISH"},
     {text:"Sophia, ich liebe dich",lang:"DEUTSCH"}
   ];
-  const farLines=["Te amo, Sofía","Je t’aime, Sophia","Ti amo, Sophia","Eu te amo, Sophia","愛してる、ソフィア","사랑해, 소피아"];
+  const farLines=["Te amo, Sofía","Je t’aime, Sophia","Ti amo, Sophia","Eu te amo, Sophia","愛してる、ソフィア","사랑해, 소피아","Я люблю тебя, Софья","Ich hab dich lieb","I adore you","Mon amour, Sophia","Sempre con te","Miłość do ciebie","我爱你，索菲娅","사랑은 너야","You are my rose","Du bist mein Herz"];
   function launchWords(cx,cy){
     textBursts=[];
-    mainLines.forEach((line,i)=>textBursts.push({text:line.text,lang:line.lang,x:cx,y:cy+90+i*34,targetY:cy+90+i*34,age:0,delay:i*.42,main:true}));
-    farLines.forEach((line,i)=>textBursts.push({text:line,x:rand(W*.14,W*.86),y:H+rand(20,120),targetY:rand(H*.12,H*.84),age:0,delay:1+i*.26,main:false,drift:rand(-15,15)}));
+    mainLines.forEach((line,i)=>{
+      const chars=[...line.text];
+      const size=Math.max(15,Math.min(24,W*.052));
+      const width=chars.length*size*.59;
+      chars.forEach((ch,j)=>textBursts.push({ch,lang:line.lang,x:cx+rand(-W*.42,W*.42),y:H+rand(20,H*.35),
+        tx:cx-width/2+j*size*.59,ty:cy+90+i*36,age:0,delay:rand(0,.65)+j*.018,main:true,size}));
+    });
+    farLines.forEach((line,i)=>textBursts.push({text:line,x:rand(W*.08,W*.92),y:H+rand(20,120),targetY:rand(H*.08,H*.9),age:0,delay:1+i*.16,main:false,drift:rand(-20,20)}));
   }
   function drawText(now,dt,cx){
     for(const item of textBursts){
       item.age+=dt;
-      const t=clamp((item.age-item.delay)/1.8),alpha=smooth(t);
-      const y=item.y+(item.targetY-item.y)*easeOut(t);
-      ctx.textAlign="center";
+      const t=clamp((item.age-item.delay)/1.9),alpha=smooth(t);
       if(item.main){
-        const size=Math.max(15,Math.min(24,W*.052));
-        ctx.font=`${size}px Georgia,serif`;ctx.shadowColor="rgba(255,115,170,.55)";ctx.shadowBlur=14;
-        ctx.fillStyle=`rgba(255,225,237,${alpha})`;ctx.fillText(item.text,cx,y);
-        ctx.shadowBlur=0;ctx.font="9px system-ui,sans-serif";
-        ctx.fillStyle=`rgba(232,166,194,${alpha*.58})`;ctx.fillText(item.lang,cx,y+15);
+        const x=item.x+(item.tx-item.x)*easeOut(t),y=item.y+(item.ty-item.y)*easeOut(t);
+        ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.font=`${item.size}px monospace`;
+        ctx.shadowColor="rgba(255,115,170,.62)";ctx.shadowBlur=12;
+        ctx.fillStyle=`rgba(255,220,235,${alpha})`;
+        ctx.fillText(item.ch,x,y);
+        ctx.shadowBlur=0;
+        if(item.ch.trim() && Math.random()<.018){ctx.fillStyle=`rgba(255,145,185,${alpha*.5})`;ctx.fillText("✦",x+rand(-3,3),y+rand(-3,3));}
       }else{
-        ctx.font=`${Math.max(10,Math.min(14,W*.027))}px Georgia,serif`;
-        ctx.fillStyle=`rgba(218,160,190,${alpha*.23})`;
+        const y=item.y+(item.targetY-item.y)*easeOut(t);
+        ctx.textAlign="center";ctx.font=`${Math.max(10,Math.min(14,W*.027))}px Georgia,serif`;
+        ctx.fillStyle=`rgba(218,160,190,${alpha*.25})`;
         ctx.fillText(item.text,item.x+Math.sin(now*.0005+item.delay)*item.drift,y);
       }
     }
@@ -227,15 +218,23 @@
     const fallStart=fullyBloomedAt+4.0;
     const heartProgress=smooth((elapsed-fallStart)/3.3);
     const roseAlpha=1-heartProgress;
-    if(elapsed<fallStart+1.1)drawStem(cx,cy,scale,now,roseAlpha);
     drawRose(cx,cy,scale,now,elapsed,roseAlpha);
 
     if(elapsed>fallStart&&elapsed<fallStart+3.5&&Math.random()<.9)addFallingPetals(cx,cy,scale);
     particles=particles.filter(p=>p.age<p.life);
     for(const p of particles){
       p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx+=Math.sin(now*.001+p.rot)*5*dt;
-      ctx.globalAlpha=(1-p.age/p.life)*.82;ctx.fillStyle="#f58bad";
-      ctx.font=`${p.size*scale}px monospace`;ctx.fillText(p.char,p.x,p.y);
+      p.rot+=p.spin*dt;
+      const fade=(1-p.age/p.life)*.9;
+      // A complete petal silhouette: tapered, curved rows of glyphs rotate together.
+      for(const g of p.glyphs){
+        const v=g.v,halfWidth=Math.sin(Math.PI*v)*12*p.scale;
+        const lx=(g.u*halfWidth),ly=(v-.5)*43*p.scale;
+        const rx=lx*Math.cos(p.rot)-ly*Math.sin(p.rot),ry=lx*Math.sin(p.rot)+ly*Math.cos(p.rot);
+        ctx.globalAlpha=fade;ctx.fillStyle=v>.78?"#ffc0d4":"#f477a0";
+        ctx.font=`${Math.max(5,7*p.scale)}px monospace`;ctx.textAlign="center";
+        ctx.fillText(g.char,p.x+rx,p.y+ry);
+      }
     }
     ctx.globalAlpha=1;
 
