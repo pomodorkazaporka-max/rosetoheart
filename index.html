@@ -116,16 +116,16 @@
       const EDGE_GLYPHS = "@#%&*";
 
       const BG_PHRASES = [
-        "Sofía, te amo",
-        "Sofia, je t'aime",
-        "Sofia, ti amo",
-        "Sofia, eu te amo",
-        "Софіє, я тебе кохаю",
-        "Sofia, kocham cię",
-        "ソフィア、愛してる",
-        "索菲亚，我爱你",
-        "소피아, 사랑해",
-        "Sofia, seni seviyorum"
+        "Sofa, te amo",
+        "Sofa, je t'aime",
+        "Sofa, ti amo",
+        "Sofa, eu te amo",
+        "Софо, я тебе кохаю",
+        "Sofa, kocham cię",
+        "ソファ、愛してる",
+        "索法，我爱你",
+        "소파, 사랑해",
+        "Sofa, seni seviyorum"
       ];
 
       const T_BLOOM_END = 4.2;
@@ -147,6 +147,7 @@
 
       let textBox = { left: 0, right: 0, top: 0, bottom: 0 };
       let heartCenter = { x: 0, y: 0 };
+      let heartRadius = 0;
 
       function clamp01(x) {
         return Math.max(0, Math.min(1, x));
@@ -180,10 +181,10 @@
         octx.textBaseline = "middle";
 
         octx.font = `700 ${mainSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-        octx.fillText("Софья, я тебя люблю", width * 0.5, topY);
+        octx.fillText("Софа, я тебя люблю", width * 0.5, topY);
 
         octx.font = `600 ${subSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-        octx.fillText("Sofia, I love you · Sofia, ich liebe dich", width * 0.5, topY + mainSize * 1.12);
+        octx.fillText("Sofa, I love you · Sofa, ich liebe dich", width * 0.5, topY + mainSize * 1.12);
 
         textBox = {
           left: width * 0.04,
@@ -209,19 +210,22 @@
 
       function buildHeartTargets(count) {
         heartTargets.length = 0;
-        const hudReserve = 86; // запас под нижнюю панель и safe-area
-        const usableBottom = height - hudReserve;
-        const maxHeartH = Math.min(height * 0.17, usableBottom - height * 0.66);
-        const heartH = Math.max(46, maxHeartH);
-        const heartScaleX = Math.min(width * 0.0052, heartH / 28);
-        const heartScaleY = heartH / 29;
+        const hudReserve = 86;
+        const topSafe = textBox.bottom + 18;
+        const availH = Math.max(120, height - hudReserve - topSafe);
 
-        const cy = Math.min(usableBottom - heartH * 0.52, height * 0.78);
+        // Крупное сердце по центру экрана с запасом до текста и нижней панели
+        const heartSize = Math.min(width * 0.72, availH * 0.76);
+        const scaleX = heartSize / 32;
+        const scaleY = heartSize / 30;
+
+        const cy = topSafe + availH * 0.52;
         heartCenter = { x: width * 0.5, y: cy };
+        heartRadius = heartSize * 0.52;
 
         for (let i = 0; i < count; i++) {
           const t = Math.random() * Math.PI * 2;
-          const r = 0.25 + 0.75 * Math.pow(Math.random(), 0.35);
+          const r = 0.22 + 0.78 * Math.pow(Math.random(), 0.34);
           const hx = 16 * Math.pow(Math.sin(t), 3) * r;
           const hy = -(
             13 * Math.cos(t) -
@@ -231,8 +235,8 @@
           ) * r;
 
           heartTargets.push({
-            x: heartCenter.x + hx * heartScaleX,
-            y: heartCenter.y + (hy + 1.5) * heartScaleY,
+            x: heartCenter.x + hx * scaleX,
+            y: heartCenter.y + (hy + 1.2) * scaleY,
             isEdge: r > 0.84
           });
         }
@@ -241,8 +245,6 @@
       function buildRose() {
         roseParticles.length = 0;
 
-        // Начальное состояние — плотный вытянутый бутон (tiltBud малый, radius сжатый);
-        // при раскрытии лепестки отгибаются наружу в полную розу.
         const rings = [
           { count: 4, radiusBud: 0.03, radiusOpen: 0.14, widthBud: 0.24, widthOpen: 0.62, heightBud: 0.52, heightOpen: 0.36, tiltBud: 0.04, tiltOpen: 0.38, yBud: 0.02, yOpen: 0.12 },
           { count: 5, radiusBud: 0.05, radiusOpen: 0.26, widthBud: 0.26, widthOpen: 0.58, heightBud: 0.58, heightOpen: 0.44, tiltBud: 0.07, tiltOpen: 0.58, yBud: 0.00, yOpen: 0.09 },
@@ -261,8 +263,8 @@
             const petalAngle = (p / ring.count) * Math.PI * 2 + ringIdx * 0.62;
             const dropGroup = Math.random();
             const role =
-              dropGroup < 0.46 ? "text" :
-              dropGroup < 0.78 ? "heart" : "fall";
+              dropGroup < 0.42 ? "text" :
+              dropGroup < 0.86 ? "heart" : "fall";
 
             for (let iu = 0; iu < uSteps; iu++) {
               const u = (iu / (uSteps - 1)) * 2 - 1;
@@ -363,7 +365,7 @@
             py > textBox.top - 10 && py < textBox.bottom + 14
           ) continue;
           if (Math.hypot(px - cx, py - roseCY) < roseProtectR) continue;
-          if (Math.hypot(px - heartCenter.x, py - heartCenter.y) < 58) continue;
+          if (Math.hypot(px - heartCenter.x, py - heartCenter.y) < heartRadius) continue;
 
           ctx.font = `${p.size}px ui-monospace, monospace`;
           ctx.fillStyle = `rgba(255, 175, 205, ${p.alpha * visibility})`;
@@ -398,7 +400,7 @@
         } else if (t < T_FALL_END) {
           phaseTag.textContent = "Опадание лепестков";
         } else {
-          phaseTag.textContent = "Софья, я тебя люблю";
+          phaseTag.textContent = "Софа, я тебя люблю";
         }
 
         drawBackgroundPhrases(elapsed, easeOutCubic(formRaw));
@@ -498,7 +500,7 @@
                 ? Math.max(8, Math.min(11, Math.round(width * 0.019)))
                 : Math.max(6, Math.min(9, Math.round(width * 0.014)));
             } else if (p.role === "heart") {
-              const pulse = 1 + Math.sin(elapsed * 3.4) * 0.04;
+              const pulse = 1 + Math.sin(elapsed * 3.4) * 0.035;
               rx = heartCenter.x + (rx - heartCenter.x) * pulse;
               ry = heartCenter.y + (ry - heartCenter.y) * pulse;
               red = 255;
