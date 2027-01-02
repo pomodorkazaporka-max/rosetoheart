@@ -22,7 +22,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, #1d0815 0%, #09040b 55%, var(--bg) 100%);
+      background: radial-gradient(circle at 50% 45%, #24091b 0%, #09040b 55%, var(--bg) 100%);
       color: var(--fg);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       -webkit-tap-highlight-color: transparent;
@@ -44,13 +44,13 @@
       transform: translateX(-50%);
       z-index: 20;
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
-      padding: 7px 12px;
+      padding: 7px 11px;
       border-radius: 999px;
-      background: rgba(12, 7, 14, 0.82);
+      background: rgba(12, 7, 14, 0.84);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 110, 160, 0.22);
+      border: 1px solid rgba(255, 110, 160, 0.24);
     }
 
     button {
@@ -60,7 +60,7 @@
       color: var(--fg);
       font: inherit;
       font-size: 12px;
-      padding: 7px 14px;
+      padding: 7px 12px;
       border-radius: 999px;
       cursor: pointer;
       transition: background 0.2s ease, transform 0.12s ease;
@@ -78,9 +78,9 @@
     .phase-tag {
       font-size: 11px;
       color: var(--muted);
-      padding-right: 4px;
+      padding-right: 2px;
       white-space: nowrap;
-      min-width: 118px;
+      min-width: 112px;
       text-align: center;
     }
   </style>
@@ -92,6 +92,7 @@
     <span id="phaseTag" class="phase-tag">Бутон</span>
     <button id="replayBtn" type="button">Повтор</button>
     <button id="toggleBgBtn" type="button">Фон: вкл</button>
+    <button id="toggleAudioBtn" type="button">Звук: выкл</button>
   </nav>
 
   <script>
@@ -111,9 +112,11 @@
       const phaseTag = document.getElementById("phaseTag");
       const replayBtn = document.getElementById("replayBtn");
       const toggleBgBtn = document.getElementById("toggleBgBtn");
+      const toggleAudioBtn = document.getElementById("toggleAudioBtn");
 
       const DENSE_GLYPHS = "@#%*+=:;,.";
       const EDGE_GLYPHS = "@#%&*";
+      const SPARK_GLYPHS = "✦✧✶❋*+";
 
       const BG_PHRASES = [
         "Sofa, te amo",
@@ -131,7 +134,7 @@
       const T_BLOOM_END = 4.2;
       const T_FALL_END = 6.8;
       const T_FORM_END = 10.2;
-      const T_LOOP_END = 17.5;
+      const T_LOOP_END = 18.0;
 
       let width = 0;
       let height = 0;
@@ -144,10 +147,57 @@
       const textTargets = [];
       const heartTargets = [];
       const bgPhrases = [];
+      const ripples = [];
 
       let textBox = { left: 0, right: 0, top: 0, bottom: 0 };
       let heartCenter = { x: 0, y: 0 };
       let heartRadius = 0;
+
+      // Лёгкий эмбиент через Web Audio API (опционально)
+      let audioCtx = null;
+      let audioEnabled = false;
+      let audioTimer = null;
+
+      function startAmbientAudio() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const notes = [261.63, 329.63, 392.0, 493.88, 523.25];
+        let step = 0;
+
+        const playChordNote = () => {
+          if (!audioEnabled || !audioCtx) return;
+          const now = audioCtx.currentTime;
+          const freq = notes[step % notes.length] * (step % 7 === 0 ? 0.5 : 1);
+          step++;
+
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.035, now + 0.45);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 3.3);
+        };
+
+        playChordNote();
+        audioTimer = setInterval(playChordNote, 1800);
+      }
+
+      function stopAmbientAudio() {
+        if (audioTimer) {
+          clearInterval(audioTimer);
+          audioTimer = null;
+        }
+      }
 
       function clamp01(x) {
         return Math.max(0, Math.min(1, x));
@@ -172,8 +222,8 @@
         off.height = height;
         const octx = off.getContext("2d");
 
-        const topY = Math.max(height * 0.13, 64);
-        const mainSize = Math.max(20, Math.min(44, Math.floor(width * 0.068)));
+        const topY = Math.max(height * 0.11, 58);
+        const mainSize = Math.max(22, Math.min(46, Math.floor(width * 0.072)));
         const subSize = Math.max(12, Math.min(20, Math.floor(width * 0.032)));
 
         octx.fillStyle = "#ffffff";
@@ -187,10 +237,10 @@
         octx.fillText("Sofa, I love you · Sofa, ich liebe dich", width * 0.5, topY + mainSize * 1.12);
 
         textBox = {
-          left: width * 0.04,
-          right: width * 0.96,
-          top: topY - mainSize * 0.9,
-          bottom: topY + mainSize * 1.8
+          left: width * 0.03,
+          right: width * 0.97,
+          top: topY - mainSize * 0.95,
+          bottom: topY + mainSize * 1.85
         };
 
         const img = octx.getImageData(0, 0, width, height).data;
@@ -210,22 +260,23 @@
 
       function buildHeartTargets(count) {
         heartTargets.length = 0;
-        const hudReserve = 86;
-        const topSafe = textBox.bottom + 18;
-        const availH = Math.max(120, height - hudReserve - topSafe);
+        const hudReserve = 84;
+        const topSafe = textBox.bottom + 14;
+        const availH = Math.max(160, height - hudReserve - topSafe);
 
-        // Крупное сердце по центру экрана с запасом до текста и нижней панели
-        const heartSize = Math.min(width * 0.72, availH * 0.76);
-        const scaleX = heartSize / 32;
-        const scaleY = heartSize / 30;
+        // Большое сердце в центре экрана
+        const heartSize = Math.min(width * 0.92, availH * 0.94);
+        const scaleX = heartSize / 30;
+        const scaleY = heartSize / 28;
 
-        const cy = topSafe + availH * 0.52;
+        const cy = topSafe + availH * 0.53;
         heartCenter = { x: width * 0.5, y: cy };
-        heartRadius = heartSize * 0.52;
+        heartRadius = heartSize * 0.56;
 
         for (let i = 0; i < count; i++) {
           const t = Math.random() * Math.PI * 2;
-          const r = 0.22 + 0.78 * Math.pow(Math.random(), 0.34);
+          // Больше плотности по контуру и внутренним градиентным слоям
+          const r = 0.16 + 0.84 * Math.pow(Math.random(), 0.28);
           const hx = 16 * Math.pow(Math.sin(t), 3) * r;
           const hy = -(
             13 * Math.cos(t) -
@@ -237,7 +288,8 @@
           heartTargets.push({
             x: heartCenter.x + hx * scaleX,
             y: heartCenter.y + (hy + 1.2) * scaleY,
-            isEdge: r > 0.84
+            isEdge: r > 0.86,
+            isSpark: Math.random() < 0.08
           });
         }
       }
@@ -262,9 +314,10 @@
           for (let p = 0; p < ring.count; p++) {
             const petalAngle = (p / ring.count) * Math.PI * 2 + ringIdx * 0.62;
             const dropGroup = Math.random();
+            // 36% в надпись, 56% в большое сердце, 8% в падающие лепестки
             const role =
-              dropGroup < 0.42 ? "text" :
-              dropGroup < 0.86 ? "heart" : "fall";
+              dropGroup < 0.36 ? "text" :
+              dropGroup < 0.92 ? "heart" : "fall";
 
             for (let iu = 0; iu < uSteps; iu++) {
               const u = (iu / (uSteps - 1)) * 2 - 1;
@@ -314,11 +367,11 @@
       function initBgPhrases() {
         bgPhrases.length = 0;
         const slots = [
-          { x: 0.16, y: 0.27 }, { x: 0.84, y: 0.28 },
-          { x: 0.13, y: 0.44 }, { x: 0.87, y: 0.45 },
-          { x: 0.15, y: 0.61 }, { x: 0.85, y: 0.62 },
-          { x: 0.19, y: 0.76 }, { x: 0.81, y: 0.76 },
-          { x: 0.50, y: 0.23 }, { x: 0.50, y: 0.88 }
+          { x: 0.16, y: 0.25 }, { x: 0.84, y: 0.26 },
+          { x: 0.12, y: 0.43 }, { x: 0.88, y: 0.44 },
+          { x: 0.14, y: 0.62 }, { x: 0.86, y: 0.63 },
+          { x: 0.18, y: 0.79 }, { x: 0.82, y: 0.79 },
+          { x: 0.50, y: 0.21 }, { x: 0.50, y: 0.90 }
         ];
         slots.forEach((s, i) => {
           bgPhrases.push({
@@ -327,7 +380,7 @@
             y: s.y,
             phase: i * 0.9,
             size: Math.max(10, Math.min(13, Math.round(width * 0.028))),
-            alpha: 0.22 + (i % 3) * 0.06
+            alpha: 0.20 + (i % 3) * 0.05
           });
         });
       }
@@ -374,6 +427,46 @@
         ctx.restore();
       }
 
+      function drawHeartAura(elapsed, strength) {
+        if (strength <= 0.01) return;
+        const pulse = 1 + Math.sin(elapsed * 3.4) * 0.06;
+        const r = heartRadius * 0.92 * pulse;
+        const grad = ctx.createRadialGradient(
+          heartCenter.x, heartCenter.y, r * 0.05,
+          heartCenter.x, heartCenter.y, r
+        );
+        grad.addColorStop(0, `rgba(255, 72, 136, ${0.18 * strength})`);
+        grad.addColorStop(0.55, `rgba(210, 28, 95, ${0.08 * strength})`);
+        grad.addColorStop(1, "rgba(5, 3, 7, 0)");
+
+        ctx.save();
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(heartCenter.x, heartCenter.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawRipples(now) {
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          const age = (now - rp.born) / 900;
+          if (age >= 1) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          const radius = 16 + age * 140;
+          const alpha = (1 - age) * 0.65;
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 140, 185, ${alpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       function render(now) {
         const elapsed = (now - startTime) / 1000;
         const t = elapsed % T_LOOP_END;
@@ -404,6 +497,8 @@
         }
 
         drawBackgroundPhrases(elapsed, easeOutCubic(formRaw));
+        drawHeartAura(elapsed, easeOutCubic(formRaw));
+        drawRipples(now);
 
         const cx = width * 0.5;
         const roseCY = height * (0.48 - bloomP * 0.03);
@@ -495,20 +590,44 @@
               red = 255;
               green = Math.round(green + (225 - green) * localForm);
               blue = Math.round(blue + (240 - blue) * localForm);
-              alpha = 0.96;
+              alpha = 0.98;
               fontSize = tt.isMain
                 ? Math.max(8, Math.min(11, Math.round(width * 0.019)))
                 : Math.max(6, Math.min(9, Math.round(width * 0.014)));
             } else if (p.role === "heart") {
-              const pulse = 1 + Math.sin(elapsed * 3.4) * 0.035;
+              const ht = heartTargets[p.heartTargetIdx];
+              const pulse = 1 + Math.sin(elapsed * 3.4) * 0.04;
               rx = heartCenter.x + (rx - heartCenter.x) * pulse;
               ry = heartCenter.y + (ry - heartCenter.y) * pulse;
-              red = 255;
-              green = 95;
-              blue = 152;
-              alpha = 0.95;
+              if (ht && ht.isSpark && Math.sin(elapsed * 5 + p.id) > 0.65) {
+                glyph = SPARK_GLYPHS[p.id % SPARK_GLYPHS.length];
+                red = 255;
+                green = 225;
+                blue = 242;
+                alpha = 1;
+              } else {
+                red = 255;
+                green = ht && ht.isEdge ? 145 : 85;
+                blue = ht && ht.isEdge ? 190 : 145;
+                alpha = 0.96;
+              }
             } else {
               alpha *= 0.35;
+            }
+          }
+
+          // Лёгкое отталкивание от тап-волн
+          for (let r = 0; r < ripples.length; r++) {
+            const rp = ripples[r];
+            const age = (now - rp.born) / 900;
+            const waveR = 16 + age * 140;
+            const dx = rx - rp.x;
+            const dy = ry - rp.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            if (Math.abs(dist - waveR) < 22) {
+              const push = (1 - age) * 7;
+              rx += (dx / dist) * push;
+              ry += (dy / dist) * push;
             }
           }
 
@@ -533,6 +652,13 @@
         requestAnimationFrame(render);
       }
 
+      canvas.addEventListener("pointerdown", (e) => {
+        ripples.push({ x: e.clientX, y: e.clientY, born: performance.now() });
+        if (tg && tg.HapticFeedback) {
+          try { tg.HapticFeedback.impactOccurred("light"); } catch (_) {}
+        }
+      });
+
       replayBtn.addEventListener("click", () => {
         startTime = performance.now();
       });
@@ -540,6 +666,13 @@
       toggleBgBtn.addEventListener("click", () => {
         showBgPhrases = !showBgPhrases;
         toggleBgBtn.textContent = showBgPhrases ? "Фон: вкл" : "Фон: выкл";
+      });
+
+      toggleAudioBtn.addEventListener("click", () => {
+        audioEnabled = !audioEnabled;
+        toggleAudioBtn.textContent = audioEnabled ? "Звук: вкл" : "Звук: выкл";
+        if (audioEnabled) startAmbientAudio();
+        else stopAmbientAudio();
       });
 
       window.addEventListener("resize", resize);
